@@ -1,13 +1,15 @@
 version: "3"
 
-vars:
+env:
   DATABASE_URL: postgres://telemetry:telemetry@localhost:5432/telemetry
-  BENCH_DATABASE: "postgres://telemetry:telemetry@localhost:5432/telemetry_bench"
+
+vars:
+  BENCH_DATABASE: "postgres://postgres:postgres@localhost:5432/telemetry_bench"
 
 tasks:
   db:up:
     cmds:
-      - sudo systemctl start postgres.service
+      - sudo systemctl start postgresql.service
 
   build:firmware:
     dir: firmware
@@ -40,19 +42,19 @@ tasks:
       - cargo check -p protocol --no-default-features --target thumbv7em-none-eabihf
 
   bench:ingestor:
-    deps: [build:framegen]
+    deps: [bench:db]
     cmds:
-      - ./bench_ingestor.sh {{.BENCH_DATABASE}}
+      - defer: { task: "bench:db:drop" }
+      - ./bench_ingestor.sh {{.BENCH_DATABASE}} {{.DURATION | default 30}} {{.RATE | default 5000}}
 
   bench:db:
     deps: [db:up]
     cmds:
-      - sqlx database create --database {{[.BENCH_DATABASE}}
-      - sqlx migrate run --database {{.BENCH_DATABASE}}
+      - sqlx database create --database-url {{.BENCH_DATABASE}}
 
   bench:db:drop:
     cmds:
-      - sqlx database drop --database {{.BENCH_DATABASE}}
+      - sqlx database drop -y --database-url {{.BENCH_DATABASE}}
 
   test:db:
     deps: [db:up]
