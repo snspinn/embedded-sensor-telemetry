@@ -34,6 +34,16 @@ tasks:
     cmds:
       - cargo check -p protocol --no-default-features --target thumbv7em-none-eabihf
 
+  bench:db:
+    deps: [db:up]
+    cmds:
+      - docker compose exec -T db dropdb -U telemetry --if-exists telemetry_bench
+      - docker compose exec -T db createdb -U telemetry telemetry_bench
+
+  bench:db:drop:
+    cmds:
+      - docker compose exec -T db dropdb -U telemetry --if-exists telemetry_bench
+
   test:db:
     deps: [db:up]
     cmds:
