@@ -25,7 +25,12 @@ impl Store {
     }
 
     pub async fn connect(url: &str) -> Result<Self, sqlx::Error> {
-        let pool = PgPool::connect(url).await?;
+        // let pool = PgPool::connect(url).await?;
+        let opts = PgConnectOptions::new()
+            .socket("/var/run/postgresql")
+            .username("myuser")
+            .database("mydb");
+        let pool = PgPool::connect(opts).await?;
         sqlx::migrate!().run(&pool).await?;
         Ok(Self::new(pool))
     }
