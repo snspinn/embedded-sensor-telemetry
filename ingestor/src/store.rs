@@ -28,7 +28,8 @@ impl Store {
     pub async fn connect(url: &str) -> Result<Self, sqlx::Error> {
         // let pool = PgPool::connect(url).await?;
         let opts = PgConnectOptions::new()
-            .socket("/var/run/postgresql")
+            .host("/var/run/postgresql")
+            .database("telemetry")
             .username("myuser")
             .database("mydb");
         let pool = PgPoolOptions::new().connect_with(opts).await?;
