@@ -4,7 +4,7 @@ env:
   DATABASE_URL: postgres://telemetry:telemetry@localhost:5432/telemetry
 
 vars:
-  BENCH_DATABASE: "postgres://postgres:postgres@/telemetry?host=/var/run/postgresql"
+  BENCH_DATABASE: "postgres://postgres:postgres@localhost/telemetry_bench?host=/var/run/postgresql"
 
 tasks:
   db:up:
