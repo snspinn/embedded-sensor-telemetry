@@ -30,8 +30,8 @@ impl Store {
         let opts = PgConnectOptions::new()
             .host("/var/run/postgresql")
             .database("telemetry")
-            .username("myuser")
-            .database("mydb");
+            .username("telemetry")
+            .database("telemetry");
         let pool = PgPoolOptions::new().connect_with(opts).await?;
         sqlx::migrate!().run(&pool).await?;
         Ok(Self::new(pool))
