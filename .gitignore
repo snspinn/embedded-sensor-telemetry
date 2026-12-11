@@ -1,2 +1,5 @@
 .~lock*
 **/target/
+**/bench-results/
+ingestor.svg
+perf.data*
