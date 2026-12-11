@@ -31,7 +31,7 @@ impl Store {
             .socket("/var/run/postgresql")
             .username("myuser")
             .database("mydb");
-        let pool = PgPool::connect(opts).await?;
+        let pool = PgPoolOptions::new().connect_with(opts).await?;
         sqlx::migrate!().run(&pool).await?;
         Ok(Self::new(pool))
     }
