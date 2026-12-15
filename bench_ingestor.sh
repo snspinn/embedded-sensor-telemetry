@@ -8,8 +8,8 @@ GEN=/tmp/ttyGEN
 ING=/tmp/ttyING
 OUT=bench-results/$(date +%Y%m%d-%H%M%S)
 
-if (( $(cat /proc/sys/kernel/perf_event_paranoid) > 2 )); then
-    echo "perf is blocked for non-root users. Run: sudo sysctl kernel.perf_event_paranoid=2" >&2
+if (( $(cat /proc/sys/kernel/perf_event_paranoid) > 1 )); then
+    echo "perf is blocked for non-root users. Run: sudo sysctl kernel.perf_event_paranoid=1" >&2
     exit 1
 fi
 
@@ -25,6 +25,8 @@ DATABASE_URL=$DATABASE_URL flamegraph -o "$OUT/ingestor.svg" -- \
     target/release/ingestor --port $ING --listen 127.0.0.1:0 > /dev/null 2> "$OUT/ingestor.log" &
 FLAMEGRAPH=$!
 sleep 2
+# framegen blocks forever on a full pty if nothing reads the other end.
+kill -0 $FLAMEGRAPH 2>/dev/null || { echo "ingestor/flamegraph exited early:" >&2; cat "$OUT/ingestor.log" >&2; exit 1; }
 
 target/release/framegen --port $GEN --rate "$RATE" --duration "$DURATION" 2>&1 | tee "$OUT/framegen.log" >&2
 # Background jobs in a script ignore SIGINT. Anchored to skip perf's own command line and a service-run ingestor.
