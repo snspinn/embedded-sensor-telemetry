@@ -9,6 +9,7 @@ use std::sync::atomic::AtomicBool;
 
 use clap::Parser;
 use tokio::net::TcpListener;
+use tokio::signal::unix::{SignalKind, signal};
 use tokio::sync::mpsc;
 use tokio::sync::mpsc::error::TrySendError;
 
@@ -60,9 +61,9 @@ async fn main() {
     });
 
     let (tx, rx) = mpsc::channel(CHANNEL_CAPACITY);
-    tokio::spawn(pipeline::run(rx, store));
+    let pipeline = tokio::spawn(pipeline::run(rx, store));
 
-    serial::run(args.port, serial_connected, move |received| {
+    let serial = serial::run(args.port, serial_connected, move |received| {
         match tx.try_send(received) {
             Ok(()) => {}
             Err(TrySendError::Full(received)) => {
@@ -70,6 +71,15 @@ async fn main() {
             }
             Err(TrySendError::Closed(_)) => eprintln!("Pipeline stopped, dropping frame"),
         }
-    })
-    .await
+    });
+    let mut sigterm = signal(SignalKind::terminate()).expect("install SIGTERM handler");
+    tokio::select! {
+        _ = serial => {}
+        _ = tokio::signal::ctrl_c() => {}
+        _ = sigterm.recv() => {}
+    }
+    eprintln!("Shutting down, flushing pending frames");
+    if let Err(e) = pipeline.await {
+        eprintln!("Pipeline task failed: {e}");
+    }
 }
