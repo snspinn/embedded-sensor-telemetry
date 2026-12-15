@@ -1,5 +1,8 @@
+use std::time::Duration;
+
 use chrono::{DateTime, Utc};
 use serde::Serialize;
+use sqlx::postgres::PgPoolOptions;
 use sqlx::{FromRow, PgPool};
 
 use crate::serial::Received;
@@ -25,7 +28,11 @@ impl Store {
     }
 
     pub async fn connect(url: &str) -> Result<Self, sqlx::Error> {
-        let pool = PgPool::connect(url).await?;
+        let pool = PgPoolOptions::new()
+            .test_before_acquire(false)
+            .acquire_timeout(Duration::from_secs(5))
+            .connect(url)
+            .await?;
         sqlx::migrate!().run(&pool).await?;
         Ok(Self::new(pool))
     }
