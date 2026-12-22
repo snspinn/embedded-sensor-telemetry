@@ -47,6 +47,7 @@ impl Store {
         .await
     }
 
+    #[cfg(test)]
     pub async fn insert(&self, received: &Received) -> Result<(), sqlx::Error> {
         let frame = &received.frame;
         sqlx::query(
@@ -59,6 +60,37 @@ impl Store {
         .bind(frame.imu.roll)
         .bind(frame.imu.pitch)
         .bind(frame.imu.yaw)
+        .execute(&self.pool)
+        .await?;
+        Ok(())
+    }
+
+    pub async fn insert_batch(&self, batch: &[Received]) -> Result<(), sqlx::Error> {
+        let mut seq = Vec::with_capacity(batch.len());
+        let mut uptime_ms = Vec::with_capacity(batch.len());
+        let mut received_at = Vec::with_capacity(batch.len());
+        let mut roll = Vec::with_capacity(batch.len());
+        let mut pitch = Vec::with_capacity(batch.len());
+        let mut yaw = Vec::with_capacity(batch.len());
+        for received in batch {
+            let frame = &received.frame;
+            seq.push(i64::from(frame.seq.0));
+            uptime_ms.push(frame.uptime_ms as i64);
+            received_at.push(DateTime::<Utc>::from(received.received_at));
+            roll.push(frame.imu.roll);
+            pitch.push(frame.imu.pitch);
+            yaw.push(frame.imu.yaw);
+        }
+        sqlx::query(
+            "INSERT INTO telemetry_frames (seq, uptime_ms, received_at, roll, pitch, yaw)
+             SELECT * FROM UNNEST($1::int8[], $2::int8[], $3::timestamptz[], $4::float4[], $5::float4[], $6::float4[])",
+        )
+        .bind(seq)
+        .bind(uptime_ms)
+        .bind(received_at)
+        .bind(roll)
+        .bind(pitch)
+        .bind(yaw)
         .execute(&self.pool)
         .await?;
         Ok(())
@@ -98,5 +130,35 @@ mod tests {
                 .await
                 .expect("select");
         assert_eq!((seq, uptime_ms, yaw), (7, 700, 0.3));
+    }
+
+    #[sqlx::test]
+    #[ignore = "needs Postgres at DATABASE_URL"]
+    async fn inserts_batch(pool: PgPool) {
+        let store = Store { pool: pool.clone() };
+        let batch: Vec<_> = [7, 8]
+            .into_iter()
+            .map(|seq| Received {
+                received_at: SystemTime::now(),
+                frame: TelemetryFrame::new(
+                    seq,
+                    seq as u64 * 100,
+                    ImuFusion {
+                        roll: 0.1,
+                        pitch: 0.2,
+                        yaw: 0.3,
+                    },
+                ),
+            })
+            .collect();
+
+        store.insert_batch(&batch).await.expect("insert");
+
+        let rows: Vec<(i64, i64, f32)> =
+            sqlx::query_as("SELECT seq, uptime_ms, yaw FROM telemetry_frames ORDER BY seq")
+                .fetch_all(&pool)
+                .await
+                .expect("select");
+        assert_eq!(rows, vec![(7, 700, 0.3), (8, 800, 0.3)]);
     }
 }
